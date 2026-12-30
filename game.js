@@ -69,6 +69,7 @@ class Room {
     this.onEmpty = onEmpty;
     this.players = [];
     this.timer = null;
+    this.deck = [];
     this.resetMatch();
   }
 
@@ -78,7 +79,6 @@ class Room {
     this.endsAt = 0;
     this.round = 0;
     this.pair = null;
-    this.deck = [];
     this.answers = new Map();
     this.votes = new Map();
     this.verdict = null;
@@ -167,7 +167,10 @@ class Room {
         this.notices.push(`${player.name} left the match. They were ${label(player.role)}.`);
         // A Troll who was just voted out has already won, whoever leaves next.
         const trollWon = this.phase === 'verdict' && this.verdict.out && this.verdict.out.role === 'troll';
-        if (!trollWon && !this.checkWin()) this.skipIfDone();
+        if (!trollWon && !this.checkWin()) {
+          this.hurry();
+          this.skipIfDone();
+        }
       }
     }
 
@@ -225,7 +228,6 @@ class Room {
       this.resetPlayer(p);
       p.role = roles[i];
     });
-    this.deck = shuffle(QUESTIONS);
     this.enter('roles', () => this.startRound());
   }
 
@@ -253,8 +255,8 @@ class Room {
     this.killTarget = null;
     this.notices = [];
     if (!this.deck.length) this.deck = shuffle(QUESTIONS);
-    const [main, ...alternates] = this.deck.pop();
-    this.pair = { main, alt: pick(alternates) };
+    const [main, alt] = shuffle(this.deck.pop());
+    this.pair = { main, alt };
 
     const detective = this.withRole('detective');
     if (!detective || !detective.alive) return this.startQuestion();
@@ -401,7 +403,18 @@ class Room {
   answer(player, anime) {
     this.requireAct(player, 'question');
     this.answers.set(player.id, cleanAnime(anime));
+    this.hurry();
     this.broadcast();
+  }
+
+  // Once everyone has answered, leave a few seconds to change your mind.
+  hurry() {
+    if (this.phase !== 'question' || !this.living().every((p) => this.answers.has(p.id))) return;
+    const ms = 4000 / SCALE;
+    if (this.endsAt - Date.now() <= ms) return;
+    clearTimeout(this.timer);
+    this.endsAt = Date.now() + ms;
+    this.timer = setTimeout(() => this.advance(), ms);
   }
 
   vote(player, targetId) {

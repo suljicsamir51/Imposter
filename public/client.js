@@ -46,10 +46,11 @@ const avatar = (p) => el('span', { className: 'avatar', style: colorVar(p) }, [.
 const panel = (...children) => el('section', { className: 'panel stack center' }, ...children);
 const roleTag = (role) => el('span', { className: `tag ${role}` }, ROLES[role].name);
 
+const broken = new Set();
 function poster(anime) {
-  if (!anime.image) return el('div', { className: 'missing' }, 'No poster');
+  if (!anime.image || broken.has(anime.image)) return el('div', { className: 'missing' }, 'No poster');
   return el('img', { className: 'poster', src: anime.image, alt: '',
-    onerror: (e) => e.target.replaceWith(el('div', { className: 'missing' }, 'No poster')) });
+    onerror: (e) => broken.add(anime.image) && e.target.replaceWith(el('div', { className: 'missing' }, 'No poster')) });
 }
 
 let toastTimer;
@@ -220,6 +221,7 @@ function homeScreen() {
   const join = () => send('join', { name: name.value, code: code.value }, remember);
   code.onkeydown = (e) => { if (e.key === 'Enter') join(); };
 
+  const steps = ['Everyone gets an anime question.', 'The Faker gets a slightly different one.', 'Compare answers and vote them out.'];
   return el('div', { className: 'home stack' },
     el('h1', {}, 'Faker', el('em', {}, 'Among Fans')),
     el('p', { className: 'dim' }, 'Everyone answers an anime question. One of you got a different one.'),
@@ -228,13 +230,14 @@ function homeScreen() {
       el('button', { onclick: () => send('create', { name: name.value }, remember) }, 'Create private room'),
       el('div', { className: 'row' },
         code,
-        el('button', { className: 'ghost', onclick: join }, 'Join room'))));
+        el('button', { className: 'ghost', onclick: join }, 'Join room'))),
+    el('ol', { className: 'steps' }, steps.map((s) => el('li', {}, s))));
 }
 
 function searchScreen() {
   const results = el('div', { className: 'results' });
   const status = el('p', { className: 'dim', id: 'search-note' });
-  const input = el('input', { placeholder: 'Search MyAnimeList (4+ characters)', autocomplete: 'off', maxLength: 60 });
+  const input = el('input', { placeholder: 'Search MyAnimeList (2+ letters)', autocomplete: 'off', maxLength: 60 });
   let debounce;
   let request;
 
@@ -242,9 +245,9 @@ function searchScreen() {
     clearTimeout(debounce);
     if (request) request.abort();
     const query = input.value.trim();
-    if (query.length < 4) {
+    if (query.length < 2) {
       results.replaceChildren();
-      status.textContent = query ? 'Keep typing, 4 characters minimum.' : '';
+      status.textContent = query ? 'Type at least 2 letters.' : '';
       return;
     }
     debounce = setTimeout(async () => {
@@ -275,7 +278,7 @@ function searchScreen() {
 }
 
 function resultCard(anime) {
-  const card = el('button', { className: 'result' }, poster(anime), anime.title);
+  const card = el('button', { className: 'result' }, poster(anime), el('span', { className: 'title' }, anime.title), el('small', { className: 'dim' }, anime.info));
   card.setAttribute('aria-pressed', String(state.myAnswer?.id === anime.id));
   card.onclick = () => send('answer', { anime }, () => {
     for (const other of card.parentNode?.children || []) other.setAttribute('aria-pressed', 'false');
@@ -314,7 +317,8 @@ async function searchAnime(query, signal) {
     .map((a) => ({
       id: a.mal_id,
       title: a.title_english || a.title,
-      image: a.images?.jpg?.image_url || '',
+      image: a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || '',
+      info: [a.year, a.type, a.score && `★ ${a.score}`].filter(Boolean).join(', '),
     }));
   cache.set(key, list);
   return list;
@@ -371,7 +375,9 @@ const screens = {
       el('div', { className: 'code-big' }, state.code),
       el('button', {
         className: 'ghost',
-        onclick: () => navigator.clipboard.writeText(invite).then(() => toast('Invite link copied'), () => toast(invite)),
+        onclick: () => navigator.clipboard
+          ? navigator.clipboard.writeText(invite).then(() => toast('Invite link copied'), () => toast(invite))
+          : toast(invite),
       }, 'Copy invite link'),
       el('p', {}, `${state.players.length} of 15 players`),
       isHost
