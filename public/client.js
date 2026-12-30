@@ -153,7 +153,25 @@ function render() {
     enterScreen();
   }
   const notices = state.notices.map((n) => el('p', { className: 'panel center' }, n));
-  $('#screen').replaceChildren(el('div', { className: 'stack' }, notices, screens[state.phase]()));
+  const view = el('div', { className: 'stack' }, notices, screens[state.phase]());
+  if (phaseChangedUi) $('#screen').replaceChildren(view);
+  else morphChildren($('#screen'), [view]);
+}
+
+// Updates the page in place, so posters don't flicker and focus isn't lost.
+function morph(a, b) {
+  if (a.nodeName !== b.nodeName) return a.replaceWith(b);
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  a.onclick = b.onclick;
+  a.onerror = b.onerror;
+  morphChildren(a, [...b.childNodes]);
+}
+function morphChildren(parent, next) {
+  const old = [...parent.childNodes];
+  next.forEach((node, i) => (old[i] ? morph(old[i], node) : parent.append(node)));
+  old.slice(next.length).forEach((node) => node.remove());
 }
 
 // Restarts the page-turn animation.
@@ -174,7 +192,9 @@ function renderRoster() {
     if (p.left) notes.push('Left');
     else if (!p.online) notes.push('Reconnecting');
     else if (!p.alive) notes.push('Dead');
-    return el('div', { className: `seat ${p.alive ? '' : 'out'}`, style: colorVar(p) },
+    const done = p.alive && ((state.phase === 'question' && state.answered?.includes(p.id))
+      || (state.phase === 'vote' && state.voted?.includes(p.id)));
+    return el('div', { className: `seat ${p.alive ? '' : 'out'} ${done ? 'done' : ''}`, style: colorVar(p) },
       avatar(p),
       el('div', {},
         el('b', {}, p.name),
@@ -185,7 +205,7 @@ function renderRoster() {
         onclick: () => { if (confirm(`Remove ${p.name} from the room?`)) send('kick', { target: p.id }); },
       }, '✕') : null);
   });
-  $('#roster').replaceChildren(...seats);
+  morphChildren($('#roster'), seats);
 }
 
 function homeScreen() {
@@ -194,6 +214,9 @@ function homeScreen() {
   const link = new URLSearchParams(location.search).get('room');
   if (link) code.value = link.slice(0, 5);
 
+  try { name.value = localStorage.getItem('name') || ''; } catch {}
+  name.oninput = () => { try { localStorage.setItem('name', name.value); } catch {} };
+  name.onkeydown = (e) => { if (e.key === 'Enter') (code.value ? join() : send('create', { name: name.value }, remember)); };
   const join = () => send('join', { name: name.value, code: code.value }, remember);
   code.onkeydown = (e) => { if (e.key === 'Enter') join(); };
 
@@ -227,14 +250,16 @@ function searchScreen() {
     debounce = setTimeout(async () => {
       request = new AbortController();
       status.textContent = 'Searching...';
+      results.replaceChildren(...Array.from({ length: 5 }, () => el('div', { className: 'skeleton' })));
       try {
         const found = await searchAnime(query, request.signal);
         status.textContent = found.length ? 'Tap a poster to lock it in.' : 'Nothing found.';
         results.replaceChildren(...found.map((anime) => resultCard(anime)));
       } catch (err) {
+        if (err.name !== 'AbortError') results.replaceChildren();
         if (err.name !== 'AbortError') status.textContent = 'MyAnimeList search is busy. Type one more letter to retry.';
       }
-    }, 500);
+    }, 400);
   };
 
   return el('section', { className: 'stack' },
