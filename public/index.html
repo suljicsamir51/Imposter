@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Faker Among Fans</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="bar" hidden>
+    <span id="room-code"></span>
+    <span id="phase-name"></span>
+    <button id="leave" class="ghost">Leave</button>
+    <div id="clock"><div id="clock-fill"></div></div>
+  </header>
+
+  <main id="screen"></main>
+  <aside id="roster" hidden></aside>
+  <div id="toast" role="status"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
