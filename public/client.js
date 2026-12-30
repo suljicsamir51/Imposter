@@ -92,6 +92,11 @@ socket.on('connect', () => {
 
 socket.on('disconnect', () => toast('Connection lost. Reconnecting...'));
 
+socket.on('kicked', () => {
+  forget();
+  toast('The admin removed you from the room.');
+});
+
 socket.on('state', (next) => {
   const phaseChanged = !state || state.phase !== next.phase || state.round !== next.round;
   if (phaseChanged) picked = [];
@@ -110,12 +115,14 @@ $('#leave').onclick = () => {
 
 function render() {
   const inRoom = Boolean(state);
+  document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#bar').hidden = !inRoom;
   $('#roster').hidden = !inRoom;
 
   if (!inRoom) {
     if (drawnKey !== 'home') {
       drawnKey = 'home';
+      enterScreen();
       $('#screen').replaceChildren(homeScreen());
     }
     return;
@@ -131,6 +138,7 @@ function render() {
     const key = `question-${state.round}`;
     if (drawnKey !== key) {
       drawnKey = key;
+      enterScreen();
       $('#screen').replaceChildren(searchScreen());
     }
     updateSearchStatus();
@@ -140,16 +148,29 @@ function render() {
 
   const phaseChangedUi = drawnKey !== state.phase;
   drawnKey = state.phase;
-  if (phaseChangedUi) window.scrollTo(0, 0);
+  if (phaseChangedUi) {
+    window.scrollTo(0, 0);
+    enterScreen();
+  }
   const notices = state.notices.map((n) => el('p', { className: 'panel center' }, n));
   $('#screen').replaceChildren(el('div', { className: 'stack' }, notices, screens[state.phase]()));
+}
+
+// Restarts the page-turn animation.
+function enterScreen() {
+  const screen = $('#screen');
+  screen.classList.remove('enter');
+  void screen.offsetWidth;
+  screen.classList.add('enter');
 }
 
 function renderRoster() {
   const seats = state.players.map((p) => {
     const notes = [];
     if (p.id === state.me.id) notes.push('You');
-    if (p.id === state.hostId) notes.push('Host');
+    if (p.id === state.adminId) notes.push('Admin');
+    else if (p.id === state.hostId) notes.push('Host');
+    const canKick = state.phase === 'lobby' && state.me.id === state.adminId && p.id !== state.me.id;
     if (p.left) notes.push('Left');
     else if (!p.online) notes.push('Reconnecting');
     else if (!p.alive) notes.push('Dead');
@@ -158,7 +179,11 @@ function renderRoster() {
       el('div', {},
         el('b', {}, p.name),
         el('small', {}, p.role ? roleTag(p.role) : notes.join(', '),
-          !p.role && p.id === state.me.id && state.me.role ? [': ', roleTag(state.me.role)] : null)));
+          !p.role && p.id === state.me.id && state.me.role ? [': ', roleTag(state.me.role)] : null)),
+      canKick ? el('button', {
+        className: 'kick', title: `Kick ${p.name}`, 'aria-label': `Kick ${p.name}`,
+        onclick: () => { if (confirm(`Remove ${p.name} from the room?`)) send('kick', { target: p.id }); },
+      }, '✕') : null);
   });
   $('#roster').replaceChildren(...seats);
 }

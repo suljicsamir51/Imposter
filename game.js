@@ -116,6 +116,7 @@ class Room {
       online: true,
     };
     this.resetPlayer(player);
+    player.creator = !this.players.length;
     this.players.push(player);
     return player;
   }
@@ -181,6 +182,20 @@ class Room {
   get host() {
     // An online player goes first, so a sleeping phone cannot block the Start button.
     return this.players.find((p) => !p.left && p.online) || this.players.find((p) => !p.left);
+  }
+
+  // The creator is the admin; if they are gone, the host takes over.
+  get admin() {
+    return this.players.find((p) => p.creator && !p.left) || this.host;
+  }
+
+  kick(player, targetId) {
+    if (player !== this.admin) throw new Error('Only the room admin can kick.');
+    if (this.phase !== 'lobby') throw new Error('You can only kick in the lobby.');
+    const target = this.find(targetId);
+    if (!target || target === player) throw new Error('Pick another player.');
+    if (target.socket) target.socket.emit('kicked');
+    this.remove(target);
   }
 
   living() {
@@ -420,6 +435,7 @@ class Room {
       msLeft: this.endsAt ? Math.max(0, this.endsAt - Date.now()) : 0,
       msTotal: TIMES[this.phase] ? (TIMES[this.phase] * 1000) / SCALE : 0,
       hostId: this.host && this.host.id,
+      adminId: this.admin && this.admin.id,
       notices: this.notices,
       me: {
         id: me.id,

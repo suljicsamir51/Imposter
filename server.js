@@ -49,6 +49,8 @@ io.on('connection', (socket) => {
   };
 
   const requireRoom = () => {
+    // A kicked player no longer has a seat.
+    if (room && !room.players.includes(player)) room = player = null;
     if (!room) throw new Error('You are not in a room.');
   };
 
@@ -84,6 +86,7 @@ io.on('connection', (socket) => {
   on('answer', ({ anime }) => { requireRoom(); room.answer(player, anime); });
   on('vote', ({ target }) => { requireRoom(); room.vote(player, target); });
   on('kill', ({ target }) => { requireRoom(); room.kill(player, target); });
+  on('kick', ({ target }) => { requireRoom(); room.kick(player, target); });
   on('again', () => { requireRoom(); room.backToLobby(player); });
   on('leave', () => leave());
 
