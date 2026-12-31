@@ -188,4 +188,24 @@ with a great farming or nature life|with a great camping or outdoor trip
 with a character who bets everything|with a character who never takes risks
 with an underdog team|with an unbeatable champion
 with a huge monster fight|with a tense fight in a small space
+with a villain whose plan almost makes sense|with a hero whose methods are questionable
+where the mentor is more interesting than the student|where the student surpasses the mentor
+with a power that has a clever limitation|with a power that seems useless but becomes brilliant
+where a small detail from episode one matters much later|with foreshadowing you noticed on a rewatch
+with a rivalry that pushes both characters forward|with a rivalry that turns into genuine respect
+where the side characters have their own full stories|where the antagonist gets the best character development
+with a tournament that stays exciting throughout|with a competition that changes the whole story
+where the soundtrack makes a scene unforgettable|with an ending theme you never skip
+with a location that feels like a character|with a fictional city you can picture perfectly
+where the rules of the world are consistent|where the world has a fascinating history
+with a character who is secretly very kind|with a character who acts tough but is soft-hearted
+where the main character makes a terrible decision|where one mistake changes everything
+with a clever use of plants or nature in a fight|with a clever use of everyday objects in a fight
+where the team has to solve a mystery together|where the audience knows more than the characters
+with a great mentor-student relationship|with a found family that feels believable
+where the villain wins an important battle|where the heroes win but pay a serious price
+with a character who changes their name or identity|with a character living under a false reputation
+with a memorable entrance for a character|with a memorable exit for a character
+where the animation style changes for a special scene|with an episode that experiments with its visual style
+with a story told from an unusual point of view|where an unreliable narrator changes your interpretation
 `.trim().split('\n').map((row) => row.split('|').map((end) => `Name an anime ${end}`));

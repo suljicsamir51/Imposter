@@ -31,7 +31,7 @@ On the free plan the service sleeps when idle, so the first visit can take about
 
 ## Where to change things
 
-* `questions.js`: question pairs
+* `questions.js`: 208 question pairs (416 unique prompts)
 * `game.js`: timers, roles, colors and win rules
 * `public/`: everything the player sees
 
