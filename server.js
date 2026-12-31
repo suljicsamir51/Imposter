@@ -67,6 +67,8 @@ io.on('connection', (socket) => {
     const target = rooms.get(String(code || '').trim().toUpperCase());
     if (!target) throw new Error('No room with that code.');
     const clean = cleanName(name);
+    // A double tap on Join must not report the player's own name as taken.
+    if (target === room && target.players.includes(player)) return { ok: true, token: player.token, code: target.code };
     target.checkCanJoin(clean);
     leave();
     return enter(target, clean);

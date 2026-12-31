@@ -105,6 +105,7 @@ class Room {
   }
 
   addPlayer(name, socket) {
+    const returningAdmin = this.players.some((p) => p.creator && !p.online && p.name.toLowerCase() === name.toLowerCase());
     this.checkCanJoin(name);
     const used = new Set(this.players.map((p) => p.color));
     const player = {
@@ -116,7 +117,7 @@ class Room {
       online: true,
     };
     this.resetPlayer(player);
-    player.creator = !this.players.length;
+    player.creator = returningAdmin || !this.players.some((p) => p.creator);
     this.players.push(player);
     return player;
   }
@@ -355,6 +356,11 @@ class Room {
     this.players = this.players.filter((p) => !p.left);
     this.players.forEach((p) => this.resetPlayer(p));
     this.resetMatch();
+    // Offline players get the longer lobby grace again.
+    for (const p of this.players.filter((x) => !x.online)) {
+      clearTimeout(p.dropTimer);
+      p.dropTimer = setTimeout(() => this.remove(p), (LOBBY_GRACE * 1000) / SCALE);
+    }
     this.broadcast();
   }
 

@@ -152,4 +152,40 @@ with only a few main characters|that follows one character for years
 you associate with summer|you associate with a certain time of your life
 you know mostly from memes|you know mostly from its music
 with a reputation for being sad|with a reputation for being confusing
+with a hero you would follow into battle|with a villain you would secretly join
+with a character who would make a great roommate|with a character who would be a terrible roommate
+with a character you would trust with your life|with a character you would never trust
+with an opening you sing along to|with an opening that spoils too much
+with a great first ten minutes|with a great last ten minutes
+with a beautiful love confession|with an awkward first meeting you remember
+with an amazing sniper or archer|with an amazing swordsman or swordswoman
+with a great ninja style stealth mission|with a great heist or theft
+with elemental powers|with powers that control the mind
+with a healer who matters|with a support character who carries the team
+with an immortal character|with a character with very little time left
+with a great prison arc|with a great school festival arc
+with a deadly exam|with a dangerous game with strange rules
+with a famous transformation sequence|with a famous power up scream
+with a great chase scene|with a great race
+with a character who never smiles|with a character who never stops smiling
+with a great cat|with a great dog
+with a train scene you remember|with a ship or boat scene you remember
+with a great snowy setting|with a great desert setting
+with an underwater or ocean theme|with a sky or flying theme
+with a great king or queen|with a great assassin
+with a hero who works as a cook|with a hero who works as a craftsman
+with a character who can cook really well|with a character who is terrible at cooking
+with a great cliffhanger|with a great plot reveal
+with a fight you have rewatched many times|with a quiet scene you have rewatched many times
+with a main character with a scar|with a main character with an eye patch or special eye
+with twins|with a character with a clone or double
+with a great narrator animal or spirit companion|with a great talking weapon or object
+with a great letter or message scene|with a great farewell scene
+with a great birthday scene|with a great funeral scene
+with a student council|with a delinquent gang
+with a great idol or performer|with a great artist or writer
+with a great farming or nature life|with a great camping or outdoor trip
+with a character who bets everything|with a character who never takes risks
+with an underdog team|with an unbeatable champion
+with a huge monster fight|with a tense fight in a small space
 `.trim().split('\n').map((row) => row.split('|').map((end) => `Name an anime ${end}`));
