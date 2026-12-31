@@ -5,6 +5,7 @@ const ROLES = {
   fan: { name: 'Real Anime Fan', goal: 'Find the Faker and stay alive.' },
   faker: { name: 'Faker', goal: 'Your question is a little different. Blend in and remove one player each round.' },
   troll: { name: 'Troll', goal: 'Get yourself voted out and you win alone.' },
+  sheriff: { name: 'Hunter', goal: 'You have one bullet. Take down the Faker or the Troll. Target anyone else and you are eliminated.' },
   detective: { name: 'Detective', goal: 'Check two players each round. Keep what you learn to yourself.' },
 };
 
@@ -12,6 +13,7 @@ const PHASES = {
   lobby: 'Lobby',
   roles: 'Your role',
   detective: 'Lights out',
+  sheriff: "Hunter's turn",
   question: 'Answer',
   reveal: 'Answers',
   vote: 'Vote',
@@ -48,9 +50,13 @@ const roleTag = (role) => el('span', { className: `tag ${role}` }, ROLES[role].n
 
 const broken = new Set();
 function poster(anime) {
-  if (!anime.image || broken.has(anime.image)) return el('div', { className: 'missing' }, 'No poster');
-  return el('img', { className: 'poster', src: anime.image, alt: '',
-    onerror: (e) => broken.add(anime.image) && e.target.replaceWith(el('div', { className: 'missing' }, 'No poster')) });
+  if (!anime.image || broken.has(anime.image)) return el('div', { className: 'missing' }, 'Poster unavailable');
+  return el('img', { className: 'poster', src: anime.image, alt: `${anime.title} poster`,
+    loading: 'lazy', decoding: 'async',
+    onerror: (e) => {
+      broken.add(anime.image);
+      e.target.replaceWith(el('div', { className: 'missing' }, 'Poster unavailable'));
+    } });
 }
 
 let toastTimer;
@@ -310,12 +316,13 @@ async function searchAnime(query, signal) {
   }
   if (!response.ok) throw new Error('search failed');
 
-  const { data } = await response.json();
+  const payload = await response.json();
+  const data = Array.isArray(payload?.data) ? payload.data : [];
   const seen = new Set();
   const list = data
-    .filter((a) => !seen.has(a.mal_id) && seen.add(a.mal_id))
+    .filter((a) => Number.isInteger(Number(a?.mal_id)) && !seen.has(Number(a.mal_id)) && seen.add(Number(a.mal_id)))
     .map((a) => ({
-      id: a.mal_id,
+      id: Number(a.mal_id),
       title: a.title_english || a.title,
       image: a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || '',
       info: [a.year, a.type, a.score && `★ ${a.score}`].filter(Boolean).join(', '),
@@ -324,12 +331,16 @@ async function searchAnime(query, signal) {
   return list;
 }
 
-// Player picker used by the Detective and the Faker.
+// Consistent player picker used by the Detective, Hunter and Faker.
 function playerButtons(candidates, limit, onChange) {
   picked = picked.filter((id) => candidates.some((p) => p.id === id));
   return el('div', { className: 'choices' }, candidates.map((p) => {
-    const button = el('button', { className: 'choice' }, avatar(p), p.name);
-    button.setAttribute('aria-pressed', String(picked.includes(p.id)));
+    const selected = picked.includes(p.id);
+    const button = el('button', { className: `choice${selected ? ' selected' : ''}`, type: 'button' },
+      avatar(p), el('span', { className: 'choice-name' }, p.name),
+      el('span', { className: 'choice-mark', 'aria-hidden': 'true' }, selected ? '✓' : '+'));
+    button.setAttribute('aria-pressed', String(selected));
+    button.setAttribute('aria-label', `${p.name}${selected ? ', selected' : ', not selected'}`);
     button.onclick = () => {
       if (picked.includes(p.id)) picked = picked.filter((id) => id !== p.id);
       else picked = [...picked, p.id].slice(-limit);
@@ -344,7 +355,7 @@ function findingsList() {
   return panel(
     el('h3', {}, 'Your case notes'),
     state.me.findings.map((f) =>
-      el('p', {}, `R${f.round}: `, el('b', {}, playerById(f.id).name), ' + ', roleTag(f.role))));
+      el('p', {}, `R${f.round}, `, el('b', {}, playerById(f.id).name), ': ', roleTag(f.role))));
 }
 
 function answerCards(votable) {
@@ -413,6 +424,26 @@ const screens = {
       findingsList());
   },
 
+  sheriff() {
+    const me = state.me;
+    if (me.role !== 'sheriff' || !me.alive) {
+      return panel(el('h2', {}, 'The Hunter is on patrol'), el('p', { className: 'dim' }, 'Stay sharp.'));
+    }
+    if (me.shot) return panel(el('span', { className: 'action-kicker' }, 'TARGET LOCKED'), el('h2', {}, `You aimed at ${playerById(me.shot).name}`), el('p', { className: 'dim' }, 'The shot will resolve when the timer ends.'));
+    if (!me.bullet) return panel(el('h2', {}, 'Your shot has been used'));
+    const others = state.players.filter((p) => p.alive && p.id !== me.id);
+    return panel(
+      el('span', { className: 'action-kicker' }, 'ONE SHOT. ONE CHOICE.'),
+      el('h2', {}, 'Choose your target'),
+      el('p', { className: 'dim' }, 'Select one player. Hitting the Faker or Troll takes them out. A wrong shot eliminates you.'),
+      playerButtons(others, 1, render),
+      el('button', { className: 'action-confirm', disabled: !picked.length, onclick: () => {
+        const target = picked[0];
+        send('shoot', { target });
+      } }, picked.length ? `Confirm shot · ${playerById(picked[0]).name}` : 'Select a target'),
+      el('p', { className: 'dim' }, 'You can also hold your fire.'));
+  },
+
   question() {
     return panel(el('h2', {}, state.question), el('p', { className: 'dim' }, 'You are spectating. The living are picking answers.'));
   },
@@ -462,8 +493,13 @@ const screens = {
 
   death() {
     const victim = playerById(state.death.id);
+    const { shot } = state.death;
+    const you = state.death.id === state.me.id;
+    const title = shot === 'hit' ? (you ? 'The Hunter shot you' : `The Hunter shot ${victim.name}`)
+      : shot === 'miss' ? (you ? 'You missed and died' : `${victim.name} missed the shot and died`)
+      : you ? 'You were killed' : `${victim.name} was killed`;
     return panel(
-      el('h2', {}, state.death.id === state.me.id ? 'You were killed' : `${victim.name} was killed`),
+      el('h2', {}, title),
       el('p', {}, 'They were ', roleTag(state.death.role)));
   },
 

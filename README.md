@@ -20,8 +20,9 @@ On the free plan the service sleeps when idle, so the first visit can take about
 
 ## Rules as built
 
-* Round order: Detective check (15s), answer (30s), view answers (15s), vote (30s), verdict, Faker's kill (15s).
-* The Faker wins when living Fakers equal living Good players (Fans and Detective). The Troll counts for neither side.
+* Round order: Detective check (15s), Hunter (15s, 7+ players), answer (30s), view answers (15s), vote (30s), verdict, Faker's kill (15s).
+* The Faker wins when living Fakers equal living Good players (Fans, Detective and Hunter). The Troll counts for neither side.
+* The Hunter (7+ players) has one bullet per match. Shooting the Faker or Troll kills them; shooting anyone else (Fan or Detective) kills the Hunter instead. A shot Troll does not win.
 * A voted out Troll wins alone and the match ends.
 * A missed vote becomes a random vote. A missed kill picks a random victim. A missed investigation picks random players.
 * Ties eliminate nobody.

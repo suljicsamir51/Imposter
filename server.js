@@ -85,6 +85,7 @@ io.on('connection', (socket) => {
 
   on('start', () => { requireRoom(); room.start(player); });
   on('investigate', ({ targets }) => { requireRoom(); room.investigate(player, targets); });
+  on('shoot', ({ target }) => { requireRoom(); room.shoot(player, target); });
   on('answer', ({ anime }) => { requireRoom(); room.answer(player, anime); });
   on('vote', ({ target }) => { requireRoom(); room.vote(player, target); });
   on('kill', ({ target }) => { requireRoom(); room.kill(player, target); });

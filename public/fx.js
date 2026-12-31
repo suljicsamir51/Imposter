@@ -42,7 +42,7 @@
   document.body.append(splash);
 
   const SOUNDS = {
-    roles: [392, 523, 659, 784], detective: [330, 262], question: [523, 659],
+    roles: [392, 523, 659, 784], detective: [330, 262], sheriff: [262, 392], question: [523, 659],
     reveal: [440, 554, 659], vote: [659, 659], verdict: [392, 330, 262],
     kill: [196, 185], death: [220, 165, 110], over: [523, 659, 784, 1047],
   };

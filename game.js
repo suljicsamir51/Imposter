@@ -16,6 +16,7 @@ const SCALE = Number(process.env.TIME_SCALE) || 1;
 const TIMES = {
   roles: 7,
   detective: 15,
+  sheriff: 15,
   question: 30,
   reveal: 15,
   vote: 30,
@@ -50,6 +51,7 @@ function rolesFor(count) {
   const roles = ['faker'];
   if (count >= 4) roles.push('detective');
   if (count >= 7) roles.push('troll');
+  if (count >= 7) roles.push('sheriff');
   while (roles.length < count) roles.push('fan');
   return roles;
 }
@@ -129,6 +131,8 @@ class Room {
     player.findings = [];
     player.foundFaker = false;
     player.checked = false;
+    player.bullet = true;
+    player.shot = null;
   }
 
   resume(token, socket) {
@@ -260,14 +264,48 @@ class Room {
     this.pair = { main, alt };
 
     const detective = this.withRole('detective');
-    if (!detective || !detective.alive) return this.startQuestion();
+    if (!detective || !detective.alive) return this.startSheriff();
     // This phase always runs its full length, so nobody can tell from the
     // timing whether the Detective still has the ability.
     detective.checked = detective.foundFaker;
     this.enter('detective', () => {
       this.autoInvestigate(detective);
-      this.startQuestion();
+      this.startSheriff();
     });
+  }
+
+  startSheriff() {
+    const sheriff = this.withRole('sheriff');
+    if (!sheriff || !sheriff.alive) return this.startQuestion();
+    // Full length even without a bullet, so timing gives nothing away.
+    sheriff.shot = null;
+    this.enter('sheriff', () => this.resolveShot(sheriff));
+  }
+
+  // A Faker or Troll dies; hitting anyone on the good side kills the Sheriff instead.
+  resolveShot(sheriff) {
+    const target = sheriff.alive && this.find(sheriff.shot);
+    if (!target || !target.alive) return this.startQuestion();
+    sheriff.bullet = false;
+    const hit = target.role === 'faker' || target.role === 'troll';
+    const victim = hit ? target : sheriff;
+    victim.alive = false;
+    // On a miss the target's role stays secret.
+    this.death = { id: victim.id, role: victim.role, shot: hit ? 'hit' : 'miss' };
+    this.enter('death', () => {
+      this.death = null;
+      if (!this.checkWin()) this.startQuestion();
+    });
+  }
+
+  shoot(player, targetId) {
+    this.requireAct(player, 'sheriff');
+    if (player.role !== 'sheriff') throw new Error('You are not the Sheriff.');
+    if (!player.bullet || player.shot) throw new Error('You have no bullet left.');
+    const target = this.find(targetId);
+    if (!target || !target.alive || target === player) throw new Error('Pick another living player.');
+    player.shot = target.id;
+    this.broadcast();
   }
 
   startQuestion() {
@@ -330,7 +368,7 @@ class Room {
     const living = this.living();
     const evil = living.filter((p) => p.role === 'faker').length;
     // The Troll is neutral and counts for neither side.
-    const good = living.filter((p) => p.role === 'fan' || p.role === 'detective').length;
+    const good = living.filter((p) => ['fan', 'detective', 'sheriff'].includes(p.role)).length;
     if (evil === 0) {
       this.finish('fans', 'The Faker is gone.');
       return true;
@@ -463,6 +501,8 @@ class Room {
         findings: me.findings,
         foundFaker: me.foundFaker,
         checked: me.checked,
+        bullet: me.bullet,
+        shot: me.shot,
       },
       players: this.players.map((p) => ({
         id: p.id,
@@ -505,7 +545,7 @@ class Room {
 }
 
 function label(role) {
-  return { fan: 'a Real Anime Fan', faker: 'the Faker', troll: 'the Troll', detective: 'the Detective' }[role];
+  return { fan: 'a Real Anime Fan', faker: 'the Faker', troll: 'the Troll', detective: 'the Detective', sheriff: 'the Hunter' }[role];
 }
 
 module.exports = { Room, cleanName, rolesFor, COLORS };

@@ -32,6 +32,9 @@ function act(b, leaveChance) {
   if (s.phase === 'detective' && s.me.role === 'detective' && !s.me.checked && Math.random() < 0.8) {
     b.send('investigate', { targets: others.sort(() => Math.random() - 0.5).slice(0, 2).map((p) => p.id) });
   }
+  if (s.phase === 'sheriff' && s.me.role === 'sheriff' && s.me.bullet && Math.random() < 0.5) {
+    b.send('shoot', { target: rand(others).id });
+  }
   if (s.phase === 'question' && Math.random() < 0.8) {
     b.send('answer', { anime: { id: 1, title: 'Cowboy Bebop', image: '' } });
   }
@@ -73,6 +76,8 @@ async function match(count, leaveChance) {
   assert.strictEqual(roles.faker, 1);
   assert.strictEqual(roles.detective || 0, count >= 4 ? 1 : 0);
   assert.strictEqual(roles.troll || 0, count >= 7 ? 1 : 0);
+
+  assert.strictEqual(roles.sheriff || 0, count >= 7 ? 1 : 0); // Internal role key remains stable; the UI calls this role Hunter.
 
   const started = Date.now();
   const stillIn = () => bots.filter((b) => !b.gone);
